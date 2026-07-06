@@ -1,5 +1,6 @@
-﻿package com.ecoponto.mobile.ui
+package com.ecoponto.mobile.ui
 
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,11 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,8 +35,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -44,17 +45,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import androidx.biometric.BiometricPrompt
 import com.ecoponto.mobile.ui.theme.EcoGreen
 import com.ecoponto.mobile.ui.theme.EcoMutedText
 import com.ecoponto.mobile.ui.theme.EcoText
 import com.ecoponto.mobile.util.formatCnpj
 import com.ecoponto.mobile.util.formatPhone
+import com.ecoponto.mobile.util.isValidCnpj
+import com.ecoponto.mobile.util.onlyDigits
+import com.ecoponto.mobile.util.validateEmail
+import com.ecoponto.mobile.util.validatePhone
 import com.ecoponto.mobile.viewmodel.EcopontoUiState
 
 @Composable
 fun AuthScreen(
     title: String,
+    subtitle: String,
     isEmpresa: Boolean,
     isRegister: Boolean,
     uiState: EcopontoUiState,
@@ -64,25 +69,35 @@ fun AuthScreen(
     onSubmitLogin: (String, String) -> Unit,
     onSubmitRegisterCliente: (String, String, String) -> Unit,
     onSubmitRegisterEmpresa: (String, String, String, String, String) -> Unit,
-    onBiometricLogin: (() -> Unit)? = null
+    onBiometricLogin: (() -> Unit)? = null,
+    initialEmail: String = ""
 ) {
     var nome by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(initialEmail) }
     var telefone by remember { mutableStateOf("") }
     var documento by remember { mutableStateOf("") }
     var senha by remember { mutableStateOf("") }
-    val context = LocalContext.current
+    var cnpjError by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var phoneError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val visibleError = localError ?: uiState.error
+
+    LaunchedEffect(initialEmail) {
+        if (initialEmail.isNotBlank()) {
+            email = initialEmail
+        }
+    }
 
     LaunchedEffect(visibleError) {
         visibleError?.let { snackbarHostState.showSnackbar(it) }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
-    ) { paddingValues ->
+    Scaffold(snackbarHost = { SnackbarHost(hostState = snackbarHostState) }) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -94,7 +109,7 @@ fun AuthScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = if (isRegister) 380.dp else 420.dp)
+                    .widthIn(max = 380.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
@@ -104,7 +119,7 @@ fun AuthScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.ArrowBack,
-                        contentDescription = if (isRegister) "Voltar ao login" else "Voltar",
+                        contentDescription = "Voltar",
                         tint = EcoMutedText
                     )
                 }
@@ -126,11 +141,7 @@ fun AuthScreen(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = if (isRegister) {
-                            "Crie sua conta para gerenciar pontos"
-                        } else {
-                            "Acesse a area de gerenciamento"
-                        },
+                        text = subtitle,
                         color = EcoMutedText,
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center
@@ -145,53 +156,69 @@ fun AuthScreen(
                         EcoTextField(
                             value = nome,
                             onValueChange = { nome = it },
-                            label = if (isEmpresa) "Nome da Empresa *" else "Nome *",
-                            placeholder = "EcoRecicla Ltda"
+                            label = if (isEmpresa) "Nome da empresa" else "Nome",
+                            placeholder = if (isEmpresa) "EcoRecicla LTDA" else "Seu nome"
                         )
                     }
 
                     if (isRegister && isEmpresa) {
                         EcoMaskedTextField(
                             value = documento,
-                            onValueChange = { documento = it },
-                            label = "CNPJ *",
+                            onValueChange = {
+                                documento = it
+                                cnpjError = null
+                            },
+                            label = "CNPJ",
                             formatter = ::formatCnpj,
                             placeholder = "00.000.000/0000-00",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            error = cnpjError
                         )
                         EcoMaskedTextField(
                             value = telefone,
-                            onValueChange = { telefone = it },
+                            onValueChange = {
+                                telefone = it
+                                phoneError = null
+                            },
                             label = "Telefone",
                             formatter = ::formatPhone,
-                            placeholder = "(11) 99999-0000",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                            placeholder = "(00) 00000-0000",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            error = phoneError
                         )
                     }
 
                     EcoTextField(
                         value = email,
-                        onValueChange = { email = it },
-                        label = if (isRegister) "Email *" else "Email",
-                        placeholder = "empresa@email.com",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                        onValueChange = {
+                            email = it
+                            emailError = null
+                        },
+                        label = "Email",
+                        placeholder = when {
+                            isEmpresa -> "empresa@email.com"
+                            isRegister -> "Seu email"
+                            else -> "cliente@email.com"
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        error = emailError
                     )
 
                     EcoTextField(
                         value = senha,
-                        onValueChange = { senha = it },
-                        label = if (isRegister) "Senha *" else "Senha",
-                        placeholder = if (isRegister) "Minimo 6 caracteres" else "********",
-                        visualTransformation = PasswordVisualTransformation()
+                        onValueChange = {
+                            senha = it
+                            passwordError = null
+                        },
+                        label = "Senha",
+                        placeholder = when {
+                            isRegister && isEmpresa -> "Minimo 6 caracteres"
+                            isRegister -> "Sua senha"
+                            else -> "********"
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        error = passwordError
                     )
-
-                    visibleError?.let {
-                        Text(
-                            text = it,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
 
                     if (!isRegister && uiState.biometricEnabled && onBiometricLogin != null) {
                         EcoSecondaryButton(
@@ -232,28 +259,58 @@ fun AuthScreen(
                             Text("Entrar com biometria")
                         }
                     }
+
                     EcoPrimaryButton(
                         onClick = {
                             localError = null
+                            cnpjError = null
+                            emailError = null
+                            phoneError = null
+                            passwordError = null
+
                             if (email.isBlank() || senha.isBlank() || (isRegister && nome.isBlank())) {
                                 localError = "Preencha todos os campos"
-                            } else if (isRegister && isEmpresa && documento.isBlank()) {
-                                localError = "Preencha todos os campos"
-                            } else if (isRegister && senha.length < 6) {
-                                localError = "A senha deve ter pelo menos 6 digitos"
-                            } else if (isRegister && isEmpresa) {
-                                onSubmitRegisterEmpresa(nome, email, telefone, documento, senha)
+                                return@EcoPrimaryButton
+                            }
+
+                            if (isRegister && isEmpresa) {
+                                if (!isValidCnpj(documento)) {
+                                    cnpjError = "CNPJ invalido"
+                                    return@EcoPrimaryButton
+                                }
+                                if (telefone.isNotBlank() && !validatePhone(telefone)) {
+                                    phoneError = "Telefone invalido"
+                                    return@EcoPrimaryButton
+                                }
+                            }
+
+                            if (isRegister && !validateEmail(email)) {
+                                emailError = "Email invalido"
+                                return@EcoPrimaryButton
+                            }
+
+                            if (isRegister && senha.length < 6) {
+                                passwordError = if (isEmpresa) {
+                                    "Senha deve ter pelo menos 6 caracteres"
+                                } else {
+                                    "A senha deve ter pelo menos 6 digitos"
+                                }
+                                return@EcoPrimaryButton
+                            }
+
+                            if (isRegister && isEmpresa) {
+                                onSubmitRegisterEmpresa(nome.trim(), email.trim(), telefone, onlyDigits(documento), senha)
                             } else if (isRegister) {
-                                onSubmitRegisterCliente(nome, email, senha)
+                                onSubmitRegisterCliente(nome.trim(), email.trim(), senha)
                             } else {
-                                onSubmitLogin(email, senha)
+                                onSubmitLogin(email.trim(), senha)
                             }
                         },
                         enabled = !uiState.authLoading,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (uiState.authLoading) {
-                            CircularProgressIndicator()
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
                             Text(
                                 when {
@@ -290,8 +347,3 @@ fun AuthScreen(
         }
     }
 }
-
-
-
-
-

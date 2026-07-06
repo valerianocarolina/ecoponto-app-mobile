@@ -41,56 +41,43 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp),
+                    .widthIn(max = 380.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(bottom = 10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    EcoAppIcon()
+                    EcoAppIcon(size = 56)
                     Text(
                         text = "EcoPonto",
-                        modifier = Modifier.padding(top = 18.dp),
                         color = EcoText,
-                        fontSize = 34.sp,
-                        lineHeight = 40.sp,
+                        fontSize = 32.sp,
+                        lineHeight = 38.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Encontre pontos de coleta ou gerencie seus pontos",
-                        modifier = Modifier
-                            .padding(top = 10.dp)
-                            .widthIn(max = 320.dp),
+                        text = "Escolha como deseja usar o aplicativo",
                         color = EcoMutedText,
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                         textAlign = TextAlign.Center
                     )
                 }
 
                 EcoActionCard(
-                    title = "Sou Cliente",
+                    title = "Sou cliente",
                     description = "Encontre pontos de coleta proximos a voce",
                     icon = Icons.Filled.Person,
                     onClick = onClienteLoginClick
                 )
                 EcoActionCard(
-                    title = "Sou Empresa",
+                    title = "Sou empresa",
                     description = "Gerencie seus pontos de reciclagem",
                     icon = Icons.Filled.Business,
                     onClick = onEmpresaLoginClick
-                )
-
-                Text(
-                    text = "Escolha como deseja usar o aplicativo para continuar.",
-                    modifier = Modifier.padding(top = 4.dp),
-                    color = EcoMutedText,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    textAlign = TextAlign.Center
                 )
             }
         }

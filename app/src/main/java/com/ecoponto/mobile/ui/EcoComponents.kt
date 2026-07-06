@@ -1,5 +1,6 @@
 ﻿package com.ecoponto.mobile.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Recycling
 import androidx.compose.material3.Button
@@ -73,7 +73,7 @@ fun EcoAppIcon(modifier: Modifier = Modifier, size: Int = 56) {
         Icon(
             imageVector = Icons.Filled.Recycling,
             contentDescription = "EcoPonto",
-            modifier = Modifier.size((size * 0.56f).dp),
+            modifier = Modifier.size((size * 0.5f).dp),
             tint = Color.White
         )
     }
@@ -266,6 +266,7 @@ fun EcoIconBox(icon: ImageVector, modifier: Modifier = Modifier) {
         )
     }
 }
+
 @Composable
 fun EcoRoleCard(
     title: String,
@@ -274,11 +275,7 @@ fun EcoRoleCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
-    val clickableModifier = if (onClick == null) {
-        modifier
-    } else {
-        modifier.clickable(role = Role.Button, onClick = onClick)
-    }
+    val clickableModifier = if (onClick == null) modifier else modifier.clickable(role = Role.Button, onClick = onClick)
 
     Card(
         modifier = clickableModifier
@@ -379,7 +376,8 @@ fun EcoMaskedTextField(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    error: String? = null
 ) {
     var fieldValue by remember {
         mutableStateOf(TextFieldValue(value, selection = TextRange(value.length)))
@@ -418,6 +416,7 @@ fun EcoMaskedTextField(
             },
             shape = RoundedCornerShape(12.dp),
             singleLine = true,
+            isError = !error.isNullOrBlank(),
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             colors = OutlinedTextFieldDefaults.colors(
@@ -425,11 +424,17 @@ fun EcoMaskedTextField(
                 unfocusedBorderColor = EcoBorder,
                 focusedContainerColor = MaterialTheme.colorScheme.background,
                 unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                errorCursorColor = MaterialTheme.colorScheme.error,
                 cursorColor = EcoGreen
             )
         )
+        error?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
     }
 }
+
 @Composable
 fun EcoTextField(
     value: String,
@@ -438,7 +443,8 @@ fun EcoTextField(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    error: String? = null
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -460,6 +466,7 @@ fun EcoTextField(
             },
             shape = RoundedCornerShape(12.dp),
             singleLine = true,
+            isError = !error.isNullOrBlank(),
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             colors = OutlinedTextFieldDefaults.colors(
@@ -467,10 +474,13 @@ fun EcoTextField(
                 unfocusedBorderColor = EcoBorder,
                 focusedContainerColor = MaterialTheme.colorScheme.background,
                 unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                errorCursorColor = MaterialTheme.colorScheme.error,
                 cursorColor = EcoGreen
             )
         )
+        error?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
     }
 }
-
-

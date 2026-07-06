@@ -1,4 +1,4 @@
-package com.ecoponto.mobile.util
+﻿package com.ecoponto.mobile.util
 
 fun onlyDigits(value: String): String {
     return value.filter { it.isDigit() }
@@ -39,4 +39,30 @@ fun formatCep(value: String): String {
 
 fun formatUf(value: String): String {
     return value.filter { it.isLetter() }.take(2).uppercase()
+}
+fun isValidCnpj(value: String): Boolean {
+    val digits = onlyDigits(value)
+    if (digits.length != 14) return false
+    if (digits.all { it == digits.first() }) return false
+
+    val multiplier1 = listOf(5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
+    val multiplier2 = listOf(6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
+
+    val sum1 = digits.take(12).mapIndexed { index, c -> c.digitToInt() * multiplier1[index] }.sum()
+    val remainder1 = sum1 % 11
+    val check1 = if (remainder1 < 2) 0 else 11 - remainder1
+    if (digits[12].digitToInt() != check1) return false
+
+    val sum2 = digits.take(13).mapIndexed { index, c -> c.digitToInt() * multiplier2[index] }.sum()
+    val remainder2 = sum2 % 11
+    val check2 = if (remainder2 < 2) 0 else 11 - remainder2
+    return digits[13].digitToInt() == check2
+}
+
+fun validateEmail(value: String): Boolean {
+    return Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(value)
+}
+
+fun validatePhone(value: String): Boolean {
+    return Regex("^\\(\\d{2}\\)\\s?\\d{4,5}-\\d{4}$").matches(value)
 }
