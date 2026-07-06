@@ -180,6 +180,7 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
             onProfileSaveClick = viewModel::updateEmpresa,
             onCreatePointClick = viewModel::createPoint,
             onUpdatePointClick = viewModel::updatePoint,
+            onLoadPointForEdit = viewModel::loadPointForEdit,
             onDeletePointClick = viewModel::deletePoint,
             onGalleryClick = { currentScreen = AppScreen.Galeria },
             onBiometricToggle = viewModel::setBiometricEnabled,
@@ -209,3 +210,6 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
         )
     }
 }
+
+
+

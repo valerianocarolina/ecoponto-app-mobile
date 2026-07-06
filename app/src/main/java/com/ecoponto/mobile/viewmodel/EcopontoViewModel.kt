@@ -242,6 +242,20 @@ class EcopontoViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(selectedPoint = null) }
     }
 
+    fun loadPointForEdit(id: String, onLoaded: (CollectionPoint?) -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                parsePointResponse(api.getPoint(id))
+            }.onSuccess { point ->
+                _uiState.update { it.copy(error = null) }
+                onLoaded(point)
+            }.onFailure { throwable ->
+                _uiState.update { it.copy(error = throwable.userMessage()) }
+                onLoaded(null)
+            }
+        }
+    }
+
     fun toggleFavorite(point: CollectionPoint) {
         val session = _uiState.value.session ?: return
         val pointId = point.pointId
@@ -594,6 +608,7 @@ class EcopontoViewModel(application: Application) : AndroidViewModel(application
         val TEXT_MEDIA_TYPE = "text/plain".toMediaType()
     }
 }
+
 
 
 
