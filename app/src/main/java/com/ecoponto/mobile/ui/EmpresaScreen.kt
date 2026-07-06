@@ -1,4 +1,4 @@
-﻿package com.ecoponto.mobile.ui
+package com.ecoponto.mobile.ui
 
 import android.net.Uri
 import android.widget.Toast
@@ -7,6 +7,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,6 +134,7 @@ fun EmpresaScreen(
     onProfileSaveClick: (String, String, String) -> Unit,
     onCreatePointClick: (PointInput, Uri?) -> Unit,
     onUpdatePointClick: (String, PointInput, Uri?) -> Unit,
+    onLoadPointForEdit: (String, (CollectionPoint?) -> Unit) -> Unit,
     onDeletePointClick: (String) -> Unit,
     onGalleryClick: () -> Unit,
     onBiometricToggle: (Boolean) -> Unit,
@@ -176,23 +178,31 @@ fun EmpresaScreen(
     }
 
     fun startEdit(point: CollectionPoint) {
-        editingPointId = point.pointId
-        pointInput = PointInput(
-            nome = point.displayName,
-            cep = point.cep.orEmpty(),
-            logradouro = point.logradouro.orEmpty(),
-            numero = point.numero.orEmpty(),
-            bairro = point.bairro.orEmpty(),
-            endereco = point.displayAddress,
-            lat = point.lat?.toString().orEmpty(),
-            lng = point.lng?.toString().orEmpty(),
-            tags = point.displayMaterials.joinToString(", "),
-            horario = rawScheduleFromPoint(point)
-        )
-        selectedMaterials = point.displayMaterials.map { it.toEmpresaMaterialKey() }.toSet()
-        pointSchedule = parseEmpresaScheduleInput(pointInput.horario)
-        selectedImageUri = null
-        section = EmpresaSection.Formulario
+        val pointId = point.pointId
+        if (pointId.isBlank()) return
+
+        onLoadPointForEdit(pointId) { loadedPoint ->
+            val source = loadedPoint ?: point
+            editingPointId = pointId
+            pointInput = PointInput(
+                nome = source.displayName,
+                cep = source.cep.orEmpty(),
+                logradouro = source.logradouro.orEmpty(),
+                numero = source.numero.orEmpty(),
+                bairro = source.bairro.orEmpty(),
+                cidade = source.cidade.orEmpty(),
+                uf = source.uf.orEmpty(),
+                endereco = source.displayAddress,
+                lat = source.lat?.toString().orEmpty(),
+                lng = source.lng?.toString().orEmpty(),
+                tags = source.displayMaterials.joinToString(", "),
+                horario = rawScheduleFromPoint(source)
+            )
+            selectedMaterials = source.displayMaterials.map { it.toEmpresaMaterialKey() }.toSet()
+            pointSchedule = parseEmpresaScheduleInput(pointInput.horario)
+            selectedImageUri = null
+            section = EmpresaSection.Formulario
+        }
     }
 
     Scaffold { paddingValues ->
@@ -1106,6 +1116,10 @@ private fun empresaMaterialBadgeColors(material: String): Pair<Color, Color> {
         else -> Color(0xFFE2E8F0) to Color(0xFF334155)
     }
 }
+
+
+
+
 
 
 

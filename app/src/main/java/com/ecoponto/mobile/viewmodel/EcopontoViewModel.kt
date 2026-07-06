@@ -1,4 +1,4 @@
-﻿package com.ecoponto.mobile.viewmodel
+package com.ecoponto.mobile.viewmodel
 
 import android.app.Application
 import android.net.Uri
@@ -131,39 +131,67 @@ class EcopontoViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun registerCliente(nome: String, email: String, senha: String) {
-        authenticate("user") {
-            val response = api.registerCliente(
-                ClienteRegisterRequest(
-                    nome = nome.trim(),
-                    email = email.trim(),
-                    senha = senha
-                )
-            )
-            if (response.token.isNullOrBlank()) {
-                api.loginCliente(LoginRequest(email.trim(), senha))
-            } else {
-                response
+    fun registerCliente(
+        nome: String,
+        email: String,
+        senha: String,
+        autoLogin: Boolean = true,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        val request = ClienteRegisterRequest(
+            nome = nome.trim(),
+            email = email.trim(),
+            senha = senha
+        )
+
+        if (autoLogin) {
+            authenticate("user") {
+                val response = api.registerCliente(request)
+                if (response.token.isNullOrBlank()) {
+                    api.loginCliente(LoginRequest(email.trim(), senha))
+                } else {
+                    response
+                }
             }
+        } else {
+            submitRegistration(
+                request = { api.registerCliente(request) },
+                onSuccess = onSuccess
+            )
         }
     }
 
-    fun registerEmpresa(nome: String, email: String, telefone: String, documento: String, senha: String) {
-        authenticate("cooperative") {
-            val response = api.registerEmpresa(
-                EmpresaRegisterRequest(
-                    nome = nome.trim(),
-                    email = email.trim(),
-                    telefone = telefone.trim(),
-                    documento = documento.trim(),
-                    senha = senha
-                )
-            )
-            if (response.token.isNullOrBlank()) {
-                api.loginEmpresa(LoginRequest(email.trim(), senha))
-            } else {
-                response
+    fun registerEmpresa(
+        nome: String,
+        email: String,
+        telefone: String,
+        documento: String,
+        senha: String,
+        autoLogin: Boolean = true,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        val request = EmpresaRegisterRequest(
+            nome = nome.trim(),
+            email = email.trim(),
+            telefone = telefone.trim(),
+            documento = documento.trim(),
+            senha = senha
+        )
+
+        if (autoLogin) {
+            authenticate("cooperative") {
+                val response = api.registerEmpresa(request)
+                if (response.token.isNullOrBlank()) {
+                    api.loginEmpresa(LoginRequest(email.trim(), senha))
+                } else {
+                    response
+                }
             }
+        } else {
+            submitRegistration(
+                request = { api.registerEmpresa(request) },
+                onSuccess = onSuccess
+            )
         }
     }
 
@@ -212,6 +240,20 @@ class EcopontoViewModel(application: Application) : AndroidViewModel(application
 
     fun clearSelectedPoint() {
         _uiState.update { it.copy(selectedPoint = null) }
+    }
+
+    fun loadPointForEdit(id: String, onLoaded: (CollectionPoint?) -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                parsePointResponse(api.getPoint(id))
+            }.onSuccess { point ->
+                _uiState.update { it.copy(error = null) }
+                onLoaded(point)
+            }.onFailure { throwable ->
+                _uiState.update { it.copy(error = throwable.userMessage()) }
+                onLoaded(null)
+            }
+        }
     }
 
     fun toggleFavorite(point: CollectionPoint) {
@@ -392,6 +434,34 @@ class EcopontoViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun submitRegistration(
+        request: suspend () -> Unit,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(authLoading = true, error = null, message = null) }
+            runCatching {
+                request()
+            }.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        error = null,
+                        message = "Cadastro realizado."
+                    )
+                }
+                onSuccess?.invoke()
+            }.onFailure { throwable ->
+                _uiState.update {
+                    it.copy(
+                        authLoading = false,
+                        error = throwable.userMessage()
+                    )
+                }
+            }
+        }
+    }
+
     private fun loadInitialData(tipo: String) {
         if (tipo == "cooperative") {
             loadCompanyData()
@@ -538,6 +608,8 @@ class EcopontoViewModel(application: Application) : AndroidViewModel(application
         val TEXT_MEDIA_TYPE = "text/plain".toMediaType()
     }
 }
+
+
 
 
 

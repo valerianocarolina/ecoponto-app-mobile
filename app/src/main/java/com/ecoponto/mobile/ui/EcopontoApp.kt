@@ -1,4 +1,4 @@
-﻿package com.ecoponto.mobile.ui
+package com.ecoponto.mobile.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,12 +27,16 @@ private enum class AppScreen {
 fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
     var currentScreen by remember { mutableStateOf(AppScreen.Home) }
+    var pendingLoginEmail by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.session?.tipo) {
         currentScreen = when (uiState.session?.tipo) {
             "user" -> AppScreen.ClienteHome
             "cooperative" -> AppScreen.EmpresaHome
             else -> AppScreen.Home
+        }
+        if (uiState.session != null) {
+            pendingLoginEmail = ""
         }
     }
 
@@ -43,35 +47,59 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
         )
 
         AppScreen.ClienteLogin -> AuthScreen(
-            title = "Entrar como cliente",
+            title = "Login Cliente",
+            subtitle = "Acesse para encontrar pontos",
             isEmpresa = false,
             isRegister = false,
             uiState = uiState,
             onBackClick = { currentScreen = AppScreen.Home },
             onAlternateClick = { currentScreen = AppScreen.ClienteCadastro },
-            alternateLabel = "Criar conta de cliente",
+            alternateLabel = "Cadastre-se",
             onSubmitLogin = viewModel::loginCliente,
-            onSubmitRegisterCliente = viewModel::registerCliente,
-            onSubmitRegisterEmpresa = viewModel::registerEmpresa,
-            onBiometricLogin = { viewModel.restoreBiometricSession("user") }
+            onSubmitRegisterCliente = { nome, email, senha ->
+                viewModel.registerCliente(nome, email, senha, autoLogin = false) {
+                    pendingLoginEmail = email
+                    currentScreen = AppScreen.ClienteLogin
+                }
+            },
+            onSubmitRegisterEmpresa = { nome, email, telefone, documento, senha ->
+                viewModel.registerEmpresa(nome, email, telefone, documento, senha, autoLogin = false) {
+                    pendingLoginEmail = email
+                    currentScreen = AppScreen.EmpresaLogin
+                }
+            },
+            onBiometricLogin = { viewModel.restoreBiometricSession("user") },
+            initialEmail = pendingLoginEmail
         )
 
         AppScreen.ClienteCadastro -> AuthScreen(
-            title = "Cadastro de cliente",
+            title = "Cadastro Cliente",
+            subtitle = "Crie sua conta",
             isEmpresa = false,
             isRegister = true,
             uiState = uiState,
-            onBackClick = { currentScreen = AppScreen.ClienteLogin },
+            onBackClick = { currentScreen = AppScreen.Home },
             onAlternateClick = { currentScreen = AppScreen.ClienteLogin },
             alternateLabel = "Ja tenho conta",
             onSubmitLogin = viewModel::loginCliente,
-            onSubmitRegisterCliente = viewModel::registerCliente,
-            onSubmitRegisterEmpresa = viewModel::registerEmpresa,
+            onSubmitRegisterCliente = { nome, email, senha ->
+                viewModel.registerCliente(nome, email, senha, autoLogin = false) {
+                    pendingLoginEmail = email
+                    currentScreen = AppScreen.ClienteLogin
+                }
+            },
+            onSubmitRegisterEmpresa = { nome, email, telefone, documento, senha ->
+                viewModel.registerEmpresa(nome, email, telefone, documento, senha, autoLogin = false) {
+                    pendingLoginEmail = email
+                    currentScreen = AppScreen.EmpresaLogin
+                }
+            },
             onBiometricLogin = { viewModel.restoreBiometricSession("user") }
         )
 
         AppScreen.EmpresaLogin -> AuthScreen(
             title = "Login Empresa",
+            subtitle = "Acesse a area de gerenciamento",
             isEmpresa = true,
             isRegister = false,
             uiState = uiState,
@@ -79,13 +107,25 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
             onAlternateClick = { currentScreen = AppScreen.EmpresaCadastro },
             alternateLabel = "Cadastre sua empresa",
             onSubmitLogin = viewModel::loginEmpresa,
-            onSubmitRegisterCliente = viewModel::registerCliente,
-            onSubmitRegisterEmpresa = viewModel::registerEmpresa,
-            onBiometricLogin = { viewModel.restoreBiometricSession("cooperative") }
+            onSubmitRegisterCliente = { nome, email, senha ->
+                viewModel.registerCliente(nome, email, senha, autoLogin = false) {
+                    pendingLoginEmail = email
+                    currentScreen = AppScreen.ClienteLogin
+                }
+            },
+            onSubmitRegisterEmpresa = { nome, email, telefone, documento, senha ->
+                viewModel.registerEmpresa(nome, email, telefone, documento, senha, autoLogin = false) {
+                    pendingLoginEmail = email
+                    currentScreen = AppScreen.EmpresaLogin
+                }
+            },
+            onBiometricLogin = { viewModel.restoreBiometricSession("cooperative") },
+            initialEmail = pendingLoginEmail
         )
 
         AppScreen.EmpresaCadastro -> AuthScreen(
             title = "Cadastro de Empresa",
+            subtitle = "Crie sua conta para gerenciar pontos",
             isEmpresa = true,
             isRegister = true,
             uiState = uiState,
@@ -93,8 +133,18 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
             onAlternateClick = { currentScreen = AppScreen.EmpresaLogin },
             alternateLabel = "Faca login",
             onSubmitLogin = viewModel::loginEmpresa,
-            onSubmitRegisterCliente = viewModel::registerCliente,
-            onSubmitRegisterEmpresa = viewModel::registerEmpresa,
+            onSubmitRegisterCliente = { nome, email, senha ->
+                viewModel.registerCliente(nome, email, senha, autoLogin = false) {
+                    pendingLoginEmail = email
+                    currentScreen = AppScreen.ClienteLogin
+                }
+            },
+            onSubmitRegisterEmpresa = { nome, email, telefone, documento, senha ->
+                viewModel.registerEmpresa(nome, email, telefone, documento, senha, autoLogin = false) {
+                    pendingLoginEmail = email
+                    currentScreen = AppScreen.EmpresaLogin
+                }
+            },
             onBiometricLogin = { viewModel.restoreBiometricSession("cooperative") }
         )
 
@@ -130,6 +180,7 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
             onProfileSaveClick = viewModel::updateEmpresa,
             onCreatePointClick = viewModel::createPoint,
             onUpdatePointClick = viewModel::updatePoint,
+            onLoadPointForEdit = viewModel::loadPointForEdit,
             onDeletePointClick = viewModel::deletePoint,
             onGalleryClick = { currentScreen = AppScreen.Galeria },
             onBiometricToggle = viewModel::setBiometricEnabled,
@@ -159,7 +210,6 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
         )
     }
 }
-
 
 
 

@@ -16,6 +16,8 @@ data class CollectionPoint(
     val logradouro: String? = null,
     val numero: String? = null,
     val bairro: String? = null,
+    val cidade: String? = null,
+    val uf: String? = null,
     val lat: Double? = null,
     val lng: Double? = null,
     val tags: JsonElement? = null,
@@ -109,6 +111,9 @@ data class PointInput(
     val tags: String = "",
     val horario: String = ""
 )
+
+
+
 
 
 

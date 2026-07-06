@@ -1,4 +1,4 @@
-﻿package com.ecoponto.mobile.ui
+package com.ecoponto.mobile.ui
 
 import android.Manifest
 import android.content.Context
@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Recycling
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -321,12 +323,7 @@ private fun ClienteMapHeader(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            HeaderActionButton(
-                icon = Icons.Filled.Map,
-                contentDescription = "Mapa",
-                onClick = onMapClick
-            )
-            HeaderActionButton(
+HeaderActionButton(
                 icon = if (notificationEnabled) Icons.Filled.Notifications else Icons.Filled.NotificationsOff,
                 contentDescription = if (notificationEnabled) "Notificacoes ativadas" else "Ativar notificacoes",
                 onClick = onNotificationClick,
@@ -512,30 +509,7 @@ private fun FilterPanel(
                     onClick = { onToggleMaterial(option.key) }
                 )
             }
-        }
-
-        EcoTextField(
-            value = nome,
-            onValueChange = onNomeChange,
-            label = "Nome do ponto"
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EcoTextField(
-                value = cidade,
-                onValueChange = onCidadeChange,
-                modifier = Modifier.weight(1f),
-                label = "Cidade"
-            )
-            EcoTextField(
-                value = uf,
-                onValueChange = onUfChange,
-                modifier = Modifier.weight(1f),
-                label = "UF"
-            )
-        }
-
-        EcoPrimaryButton(onClick = onSearchClick, modifier = Modifier.fillMaxWidth()) { Text("Buscar") }
+        }
     }
 }
 
@@ -555,10 +529,11 @@ private fun MaterialChip(
         ),
         border = if (selected) null else BorderStroke(1.dp, EcoBorder)
     ) {
+        Icon(Icons.Filled.Recycling, contentDescription = null, modifier = Modifier.size(12.dp))
+        Spacer(Modifier.width(4.dp))
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
-
 @Composable
 private fun StatusBar(
     count: Int,
@@ -579,13 +554,12 @@ private fun StatusBar(
             fontSize = 12.sp
         )
         Text(
-            text = if (locationAvailable) notificationStatus else "Localizacao nao disponivel",
+            text = if (locationAvailable) "Pontos ordenados por distancia" else "Localizacao nao disponivel",
             color = if (locationAvailable) EcoMutedText else EcoAccent,
             fontSize = 12.sp
         )
     }
 }
-
 @Composable
 private fun ClienteFavoritesContent(
     points: List<CollectionPoint>,
@@ -1307,6 +1281,9 @@ private fun String.toMaterialKey(): String {
         else -> withoutAccent.trim()
     }
 }
+
+
+
 
 
 
