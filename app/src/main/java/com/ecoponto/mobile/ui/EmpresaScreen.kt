@@ -1,4 +1,4 @@
-package com.ecoponto.mobile.ui
+﻿package com.ecoponto.mobile.ui
 
 import android.net.Uri
 import android.widget.Toast
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -35,11 +36,14 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Recycling
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -55,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +68,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,10 +81,40 @@ import com.ecoponto.mobile.ui.theme.EcoGreenLight
 import com.ecoponto.mobile.ui.theme.EcoMutedText
 import com.ecoponto.mobile.ui.theme.EcoSurface
 import com.ecoponto.mobile.ui.theme.EcoText
+import com.ecoponto.mobile.util.formatCep
+import com.ecoponto.mobile.util.formatCnpj
+import com.ecoponto.mobile.util.formatPhone
+import com.ecoponto.mobile.util.formatUf
+import com.ecoponto.mobile.util.onlyDigits
 import com.ecoponto.mobile.viewmodel.EcopontoUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URL
 import java.text.Normalizer
 
 private enum class EmpresaSection { Pontos, Formulario, Perfil }
+
+private data class EmpresaDay(
+    val key: String,
+    val label: String
+)
+
+private data class EmpresaDaySchedule(
+    val open: String,
+    val close: String
+)
+
+private val EMPRESA_DAYS = listOf(
+    EmpresaDay("seg", "Seg"),
+    EmpresaDay("ter", "Ter"),
+    EmpresaDay("qua", "Qua"),
+    EmpresaDay("qui", "Qui"),
+    EmpresaDay("sex", "Sex"),
+    EmpresaDay("sab", "Sab"),
+    EmpresaDay("dom", "Dom")
+)
 
 private val EMPRESA_MATERIALS = listOf(
     "plastico" to "Plastico",
@@ -110,6 +147,7 @@ fun EmpresaScreen(
     var editingPointId by remember { mutableStateOf<String?>(null) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var selectedMaterials by remember { mutableStateOf(emptySet<String>()) }
+    var pointSchedule by remember { mutableStateOf(emptyEmpresaSchedule()) }
     var confirmingLogout by remember { mutableStateOf(false) }
     var pointPendingDelete by remember { mutableStateOf<CollectionPoint?>(null) }
 
@@ -120,14 +158,15 @@ fun EmpresaScreen(
     LaunchedEffect(uiState.empresaProfile?.email, uiState.empresaProfile?.nome) {
         nomePerfil = uiState.empresaProfile?.nome.orEmpty()
         emailPerfil = uiState.empresaProfile?.email.orEmpty()
-        telefonePerfil = uiState.empresaProfile?.telefone.orEmpty()
-        documentoPerfil = uiState.empresaProfile?.documento.orEmpty()
+        telefonePerfil = formatPhone(uiState.empresaProfile?.telefone.orEmpty())
+        documentoPerfil = formatCnpj(uiState.empresaProfile?.documento.orEmpty())
     }
 
     fun resetForm() {
         editingPointId = null
         pointInput = PointInput()
         selectedMaterials = emptySet()
+        pointSchedule = emptyEmpresaSchedule()
         selectedImageUri = null
     }
 
@@ -140,13 +179,18 @@ fun EmpresaScreen(
         editingPointId = point.pointId
         pointInput = PointInput(
             nome = point.displayName,
+            cep = point.cep.orEmpty(),
+            logradouro = point.logradouro.orEmpty(),
+            numero = point.numero.orEmpty(),
+            bairro = point.bairro.orEmpty(),
             endereco = point.displayAddress,
             lat = point.lat?.toString().orEmpty(),
             lng = point.lng?.toString().orEmpty(),
             tags = point.displayMaterials.joinToString(", "),
-            horario = point.displayHours()
+            horario = rawScheduleFromPoint(point)
         )
         selectedMaterials = point.displayMaterials.map { it.toEmpresaMaterialKey() }.toSet()
+        pointSchedule = parseEmpresaScheduleInput(pointInput.horario)
         selectedImageUri = null
         section = EmpresaSection.Formulario
     }
@@ -177,12 +221,14 @@ fun EmpresaScreen(
                     input = pointInput,
                     editingPointId = editingPointId,
                     selectedMaterials = selectedMaterials,
+                    schedule = pointSchedule,
                     imageUri = selectedImageUri,
                     onBackClick = {
                         resetForm()
                         section = EmpresaSection.Pontos
                     },
                     onInputChange = { pointInput = it },
+                    onScheduleChange = { pointSchedule = it },
                     onToggleMaterial = { material ->
                         selectedMaterials = if (material in selectedMaterials) {
                             selectedMaterials - material
@@ -195,7 +241,10 @@ fun EmpresaScreen(
                     },
                     onGalleryClick = onGalleryClick,
                     onSaveClick = {
-                        val payload = pointInput.copy(tags = selectedMaterials.joinToString(", "))
+                        val payload = pointInput.copy(
+                            tags = selectedMaterials.joinToString(", "),
+                            horario = scheduleToApiHorario(pointSchedule)
+                        )
                         val id = editingPointId
                         if (id == null) onCreatePointClick(payload, selectedImageUri) else onUpdatePointClick(id, payload, selectedImageUri)
                         resetForm()
@@ -455,15 +504,59 @@ private fun EmpresaPointFormContent(
     input: PointInput,
     editingPointId: String?,
     selectedMaterials: Set<String>,
+    schedule: Map<String, EmpresaDaySchedule?>,
     imageUri: Uri?,
     onBackClick: () -> Unit,
     onInputChange: (PointInput) -> Unit,
+    onScheduleChange: (Map<String, EmpresaDaySchedule?>) -> Unit,
     onToggleMaterial: (String) -> Unit,
     onPickImageClick: () -> Unit,
     onGalleryClick: () -> Unit,
     onSaveClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var confirmingSave by remember { mutableStateOf(false) }
+    var cepLoading by remember { mutableStateOf(false) }
+
+    fun lookupCep(maskedCep: String) {
+        val digits = onlyDigits(maskedCep)
+        if (digits.length != 8) return
+
+        cepLoading = true
+        scope.launch {
+            val address = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = JSONObject(URL("https://viacep.com.br/ws/$digits/json/").readText())
+                    if (json.optBoolean("erro", false)) {
+                        null
+                    } else {
+                        ViaCepAddress(
+                            logradouro = json.optString("logradouro"),
+                            bairro = json.optString("bairro"),
+                            cidade = json.optString("localidade"),
+                            uf = json.optString("uf")
+                        )
+                    }
+                }.getOrNull()
+            }
+            cepLoading = false
+
+            if (address == null) {
+                Toast.makeText(context, "CEP nao encontrado.", Toast.LENGTH_SHORT).show()
+            } else {
+                onInputChange(
+                    input.copy(
+                        cep = formatCep(digits),
+                        logradouro = address.logradouro,
+                        bairro = address.bairro,
+                        cidade = address.cidade,
+                        uf = formatUf(address.uf)
+                    )
+                )
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -480,10 +573,27 @@ private fun EmpresaPointFormContent(
         item {
             EcoCard {
                 EcoTextField(input.nome, { onInputChange(input.copy(nome = it)) }, "Nome do ponto", placeholder = "EcoPonto Centro")
-                EcoTextField(input.endereco, { onInputChange(input.copy(endereco = it)) }, "Endereco", placeholder = "Rua, numero - bairro, cidade - UF")
+                EcoMaskedTextField(
+                    value = input.cep,
+                    onValueChange = { masked ->
+                        onInputChange(input.copy(cep = masked))
+                        lookupCep(masked)
+                    },
+                    label = "CEP",
+                    formatter = ::formatCep,
+                    placeholder = "00000-000"
+                )
+                if (cepLoading) {
+                    Text("Buscando endereco...", color = EcoMutedText, fontSize = 12.sp)
+                }
+                EcoTextField(input.logradouro, { onInputChange(input.copy(logradouro = it)) }, "Logradouro", placeholder = "Rua, avenida...")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EcoTextField(input.numero, { onInputChange(input.copy(numero = it)) }, "Numero", placeholder = "123", modifier = Modifier.weight(0.8f))
+                    EcoTextField(input.bairro, { onInputChange(input.copy(bairro = it)) }, "Bairro", placeholder = "Centro", modifier = Modifier.weight(1.2f))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EcoTextField(input.cidade, { onInputChange(input.copy(cidade = it)) }, "Cidade", modifier = Modifier.weight(1f))
-                    EcoTextField(input.uf, { onInputChange(input.copy(uf = it)) }, "UF", modifier = Modifier.weight(1f))
+                    EcoTextField(input.uf, { onInputChange(input.copy(uf = formatUf(it))) }, "UF", modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EcoTextField(input.lat, { onInputChange(input.copy(lat = it)) }, "Latitude", modifier = Modifier.weight(1f))
@@ -492,20 +602,31 @@ private fun EmpresaPointFormContent(
                 Text("Materiais aceitos", color = EcoText, fontSize = 14.sp)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(EMPRESA_MATERIALS, key = { it.first }) { (key, label) ->
-                        EmpresaMaterialChip(label, key in selectedMaterials) { onToggleMaterial(key) }
+                        EmpresaMaterialChip(key, label, key in selectedMaterials) { onToggleMaterial(key) }
                     }
                 }
-                EcoTextField(input.horario, { onInputChange(input.copy(horario = it)) }, "Horario", placeholder = "Seg - Sex: 08:00 - 17:00")
+                Text("Horario de funcionamento", color = EcoText, fontSize = 14.sp)
+                EmpresaHoursSchedule(
+                    schedule = schedule,
+                    onChange = onScheduleChange
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EcoSecondaryButton(onClick = onPickImageClick, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Image, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (imageUri == null) "Imagem" else "Selecionada")
+                        Text(if (imageUri == null) "Imagem" else "Selecionada", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     EcoSecondaryButton(onClick = onGalleryClick, modifier = Modifier.weight(1f)) { Text("Galeria") }
                 }
                 imageUri?.let { EcoPointImage(imageUrl = it.toString(), height = 180.dp, contentDescription = "Imagem selecionada") }
-                EcoPrimaryButton(onClick = { confirmingSave = true }, modifier = Modifier.fillMaxWidth()) {
+                EcoPrimaryButton(onClick = {
+                    val missingRequired = input.nome.isBlank() || input.cep.isBlank() || input.logradouro.isBlank() || input.bairro.isBlank() || input.cidade.isBlank() || input.uf.isBlank() || selectedMaterials.isEmpty()
+                    if (missingRequired) {
+                        Toast.makeText(context, "Preencha os campos obrigatorios.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        confirmingSave = true
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (editingPointId == null) "Cadastrar ponto" else "Atualizar ponto")
                 }
             }
@@ -535,6 +656,99 @@ private fun EmpresaPointFormContent(
         )
     }
 }
+
+@Composable
+private fun EmpresaHoursSchedule(
+    schedule: Map<String, EmpresaDaySchedule?>,
+    onChange: (Map<String, EmpresaDaySchedule?>) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        EMPRESA_DAYS.forEach { day ->
+            val active = schedule[day.key]
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.width(82.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Checkbox(
+                        checked = active != null,
+                        onCheckedChange = {
+                            onChange(schedule + (day.key to if (active == null) EmpresaDaySchedule("08", "18") else null))
+                        },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = EcoGreen,
+                            uncheckedColor = EcoBorder,
+                            checkmarkColor = Color.White
+                        )
+                    )
+                    Text(day.label, color = EcoText, fontSize = 13.sp)
+                }
+
+                EmpresaHourInput(
+                    value = active?.open.orEmpty(),
+                    enabled = active != null,
+                    placeholder = "08",
+                    onValueChange = { hour ->
+                        val current = active ?: EmpresaDaySchedule("", "18")
+                        onChange(schedule + (day.key to current.copy(open = hour)))
+                    }
+                )
+                Text("h as", color = EcoMutedText, fontSize = 12.sp)
+                EmpresaHourInput(
+                    value = active?.close.orEmpty(),
+                    enabled = active != null,
+                    placeholder = "18",
+                    onValueChange = { hour ->
+                        val current = active ?: EmpresaDaySchedule("08", "")
+                        onChange(schedule + (day.key to current.copy(close = hour)))
+                    }
+                )
+                Text("h", color = EcoMutedText, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmpresaHourInput(
+    value: String,
+    enabled: Boolean,
+    placeholder: String,
+    onValueChange: (String) -> Unit
+) {
+    androidx.compose.material3.OutlinedTextField(
+        value = value,
+        onValueChange = { onValueChange(it.filter { char -> char.isDigit() }.take(2)) },
+        enabled = enabled,
+        modifier = Modifier.width(56.dp),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center),
+        placeholder = { Text(placeholder, color = EcoMutedText, fontSize = 13.sp) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(6.dp),
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = EcoGreen,
+            unfocusedBorderColor = EcoBorder,
+            disabledBorderColor = EcoBorder.copy(alpha = 0.5f),
+            focusedContainerColor = MaterialTheme.colorScheme.background,
+            unfocusedContainerColor = MaterialTheme.colorScheme.background,
+            disabledContainerColor = MaterialTheme.colorScheme.background,
+            disabledTextColor = EcoMutedText.copy(alpha = 0.45f),
+            cursorColor = EcoGreen
+        )
+    )
+}
+private data class ViaCepAddress(
+    val logradouro: String,
+    val bairro: String,
+    val cidade: String,
+    val uf: String
+)
 
 @Composable
 private fun EmpresaProfileContent(
@@ -568,7 +782,13 @@ private fun EmpresaProfileContent(
                 Text("Informacoes", color = EcoText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 EcoTextField(nome, onNomeChange, "Nome da empresa")
                 ReadOnlyProfileField(label = "CNPJ", value = documento.ifBlank { "CNPJ nao informado" })
-                EcoTextField(telefone, onTelefoneChange, "Telefone", placeholder = "(00) 00000-0000")
+                EcoMaskedTextField(
+                    value = telefone,
+                    onValueChange = onTelefoneChange,
+                    label = "Telefone",
+                    formatter = ::formatPhone,
+                    placeholder = "(00) 00000-0000"
+                )
                 EcoTextField(email, onEmailChange, "E-mail de contato", placeholder = "contato@empresa.com")
                 EcoPrimaryButton(onClick = { confirmingSave = true }, enabled = !uiState.loading, modifier = Modifier.fillMaxWidth()) {
                     Text(if (uiState.loading) "Salvando..." else "Salvar alteracoes")
@@ -759,17 +979,20 @@ private fun EmpresaInfoRow(icon: ImageVector, text: String) {
 }
 
 @Composable
-private fun EmpresaMaterialChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun EmpresaMaterialChip(material: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    val (softColor, strongColor) = empresaMaterialBadgeColors(material)
     Button(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected) EcoGreen else EcoSurface,
-            contentColor = if (selected) Color.White else EcoMutedText
+            containerColor = if (selected) strongColor else softColor,
+            contentColor = if (selected) Color.White else strongColor
         ),
-        border = if (selected) null else BorderStroke(1.dp, EcoBorder)
+        border = BorderStroke(1.dp, if (selected) strongColor else strongColor.copy(alpha = 0.28f))
     ) {
+        Icon(Icons.Filled.Recycling, contentDescription = null, modifier = Modifier.size(12.dp))
+        Spacer(Modifier.width(4.dp))
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -789,6 +1012,63 @@ private fun EmpresaMaterialBadge(material: String) {
     )
 }
 
+private fun emptyEmpresaSchedule(): Map<String, EmpresaDaySchedule?> {
+    return EMPRESA_DAYS.associate { it.key to null }
+}
+
+private fun rawScheduleFromPoint(point: CollectionPoint): String {
+    point.horario?.let { horario ->
+        return if (horario.isJsonPrimitive) horario.asString else horario.toString()
+    }
+    return point.hours.orEmpty()
+}
+
+private fun parseEmpresaScheduleInput(value: String): Map<String, EmpresaDaySchedule?> {
+    if (value.isBlank()) return emptyEmpresaSchedule()
+
+    val json = runCatching { JSONObject(value) }.getOrNull() ?: return emptyEmpresaSchedule()
+    val schedule = emptyEmpresaSchedule().toMutableMap()
+
+    EMPRESA_DAYS.forEach { day ->
+        val item = json.optJSONObject(day.key) ?: return@forEach
+        when {
+            item.has("open") && item.has("close") -> {
+                schedule[day.key] = EmpresaDaySchedule(
+                    open = item.optString("open").take(2).padStart(2, '0'),
+                    close = item.optString("close").take(2).padStart(2, '0')
+                )
+            }
+            item.has("inicio") && item.has("fim") -> {
+                schedule[day.key] = EmpresaDaySchedule(
+                    open = item.optString("inicio").substringBefore(":").take(2).padStart(2, '0'),
+                    close = item.optString("fim").substringBefore(":").take(2).padStart(2, '0')
+                )
+            }
+            item.optBoolean("aberto", true).not() -> {
+                schedule[day.key] = null
+            }
+        }
+    }
+
+    return schedule
+}
+
+private fun scheduleToApiHorario(schedule: Map<String, EmpresaDaySchedule?>): String {
+    val root = JSONObject()
+    EMPRESA_DAYS.forEach { day ->
+        val entry = schedule[day.key]
+        val item = JSONObject()
+        if (entry == null) {
+            item.put("aberto", false)
+        } else {
+            item.put("aberto", true)
+            item.put("inicio", "${entry.open.padStart(2, '0')}:00")
+            item.put("fim", "${entry.close.padStart(2, '0')}:00")
+        }
+        root.put(day.key, item)
+    }
+    return root.toString()
+}
 private fun String.toEmpresaMaterialKey(): String {
     val lower = Normalizer.normalize(lowercase(), Normalizer.Form.NFD)
         .replace("\\p{Mn}+".toRegex(), "")
@@ -826,6 +1106,15 @@ private fun empresaMaterialBadgeColors(material: String): Pair<Color, Color> {
         else -> Color(0xFFE2E8F0) to Color(0xFF334155)
     }
 }
+
+
+
+
+
+
+
+
+
 
 
 

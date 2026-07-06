@@ -1,4 +1,4 @@
-package com.ecoponto.mobile.ui
+﻿package com.ecoponto.mobile.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -145,8 +145,7 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
                 viewModel.clearSelectedPoint()
                 currentScreen = AppScreen.ClienteHome
             },
-            onFavoriteClick = viewModel::toggleFavorite,
-            onLocationClick = { currentScreen = AppScreen.Localizacao }
+            onFavoriteClick = viewModel::toggleFavorite
         )
 
         AppScreen.Localizacao -> LocalizacaoScreen(
@@ -160,5 +159,7 @@ fun EcopontoApp(viewModel: EcopontoViewModel = viewModel()) {
         )
     }
 }
+
+
 
 

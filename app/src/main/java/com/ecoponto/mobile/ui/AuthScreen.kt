@@ -1,4 +1,4 @@
-package com.ecoponto.mobile.ui
+﻿package com.ecoponto.mobile.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +48,8 @@ import androidx.biometric.BiometricPrompt
 import com.ecoponto.mobile.ui.theme.EcoGreen
 import com.ecoponto.mobile.ui.theme.EcoMutedText
 import com.ecoponto.mobile.ui.theme.EcoText
+import com.ecoponto.mobile.util.formatCnpj
+import com.ecoponto.mobile.util.formatPhone
 import com.ecoponto.mobile.viewmodel.EcopontoUiState
 
 @Composable
@@ -149,16 +151,19 @@ fun AuthScreen(
                     }
 
                     if (isRegister && isEmpresa) {
-                        EcoTextField(
+                        EcoMaskedTextField(
                             value = documento,
                             onValueChange = { documento = it },
                             label = "CNPJ *",
-                            placeholder = "00.000.000/0000-00"
+                            formatter = ::formatCnpj,
+                            placeholder = "00.000.000/0000-00",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
-                        EcoTextField(
+                        EcoMaskedTextField(
                             value = telefone,
                             onValueChange = { telefone = it },
                             label = "Telefone",
+                            formatter = ::formatPhone,
                             placeholder = "(11) 99999-0000",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                         )
@@ -285,5 +290,8 @@ fun AuthScreen(
         }
     }
 }
+
+
+
 
 

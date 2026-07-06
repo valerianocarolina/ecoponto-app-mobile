@@ -1,4 +1,4 @@
-package com.ecoponto.mobile.ui
+﻿package com.ecoponto.mobile.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,25 +16,36 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Recycling
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,11 +70,11 @@ fun EcoAppIcon(modifier: Modifier = Modifier, size: Int = 56) {
             .background(EcoGreen, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+        Icon(
+            imageVector = Icons.Filled.Recycling,
             contentDescription = "EcoPonto",
-            modifier = Modifier.size((size * 0.72f).dp),
-            contentScale = ContentScale.Fit
+            modifier = Modifier.size((size * 0.56f).dp),
+            tint = Color.White
         )
     }
 }
@@ -144,6 +155,43 @@ fun EcoActionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    EcoActionCard(
+        title = title,
+        description = description,
+        icon = null,
+        symbol = symbol,
+        onClick = onClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun EcoActionCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    EcoActionCard(
+        title = title,
+        description = description,
+        icon = icon,
+        symbol = "",
+        onClick = onClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun EcoActionCard(
+    title: String,
+    description: String,
+    icon: ImageVector?,
+    symbol: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -161,7 +209,11 @@ fun EcoActionCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            EcoIconBox(symbol)
+            if (icon != null) {
+                EcoIconBox(icon)
+            } else {
+                EcoIconBox(symbol)
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -198,6 +250,22 @@ fun EcoIconBox(symbol: String, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+fun EcoIconBox(icon: ImageVector, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .background(EcoGreenLight, RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = EcoGreen,
+            modifier = Modifier.size(26.dp)
+        )
+    }
+}
 @Composable
 fun EcoRoleCard(
     title: String,
@@ -303,6 +371,66 @@ fun EcoSecondaryButton(
 }
 
 @Composable
+fun EcoMaskedTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    formatter: (String) -> String,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+) {
+    var fieldValue by remember {
+        mutableStateOf(TextFieldValue(value, selection = TextRange(value.length)))
+    }
+
+    LaunchedEffect(value) {
+        if (value != fieldValue.text) {
+            fieldValue = TextFieldValue(value, selection = TextRange(value.length))
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            color = EcoText,
+            fontSize = 14.sp
+        )
+        OutlinedTextField(
+            value = fieldValue,
+            onValueChange = { nextValue ->
+                val formatted = formatter(nextValue.text)
+                fieldValue = TextFieldValue(
+                    text = formatted,
+                    selection = TextRange(formatted.length)
+                )
+                onValueChange(formatted)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            placeholder = if (placeholder.isBlank()) null else {
+                { Text(placeholder, color = EcoMutedText) }
+            },
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+            visualTransformation = visualTransformation,
+            keyboardOptions = keyboardOptions,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = EcoGreen,
+                unfocusedBorderColor = EcoBorder,
+                focusedContainerColor = MaterialTheme.colorScheme.background,
+                unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                cursorColor = EcoGreen
+            )
+        )
+    }
+}
+@Composable
 fun EcoTextField(
     value: String,
     onValueChange: (String) -> Unit,
@@ -344,3 +472,5 @@ fun EcoTextField(
         )
     }
 }
+
+

@@ -1,4 +1,4 @@
-package com.ecoponto.mobile.ui
+﻿package com.ecoponto.mobile.ui
 
 import android.Manifest
 import android.content.Context
@@ -262,7 +262,6 @@ fun ClienteScreen(
                     },
                     onClearMaterials = { selectedMaterials = emptySet() },
                     onSearchClick = { onSearchClick(null, nome, cidade, uf) },
-                    onLocationClick = onLocationClick,
                     onPointClick = onPointClick,
                     onFavoriteClick = onFavoriteClick,
                     onRouteClick = ::openRoute
@@ -393,7 +392,6 @@ private fun ClienteMapContent(
     onToggleMaterial: (String) -> Unit,
     onClearMaterials: () -> Unit,
     onSearchClick: () -> Unit,
-    onLocationClick: () -> Unit,
     onPointClick: (CollectionPoint) -> Unit,
     onFavoriteClick: (CollectionPoint) -> Unit,
     onRouteClick: (CollectionPoint) -> Unit
@@ -414,8 +412,7 @@ private fun ClienteMapContent(
                 onUfChange = onUfChange,
                 onToggleMaterial = onToggleMaterial,
                 onClearMaterials = onClearMaterials,
-                onSearchClick = onSearchClick,
-                onLocationClick = onLocationClick
+                onSearchClick = onSearchClick
             )
         }
 
@@ -482,8 +479,7 @@ private fun FilterPanel(
     onUfChange: (String) -> Unit,
     onToggleMaterial: (String) -> Unit,
     onClearMaterials: () -> Unit,
-    onSearchClick: () -> Unit,
-    onLocationClick: () -> Unit
+    onSearchClick: () -> Unit
 ) {
     EcoCard {
         Row(
@@ -539,20 +535,7 @@ private fun FilterPanel(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EcoPrimaryButton(
-                onClick = onSearchClick,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Buscar")
-            }
-            EcoSecondaryButton(
-                onClick = onLocationClick,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Localizacao")
-            }
-        }
+        EcoPrimaryButton(onClick = onSearchClick, modifier = Modifier.fillMaxWidth()) { Text("Buscar") }
     }
 }
 
@@ -572,8 +555,6 @@ private fun MaterialChip(
         ),
         border = if (selected) null else BorderStroke(1.dp, EcoBorder)
     ) {
-        Text("R", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(4.dp))
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -854,8 +835,7 @@ private fun SectionHeader(
 fun PointDetailScreen(
     uiState: EcopontoUiState,
     onBackClick: () -> Unit,
-    onFavoriteClick: (CollectionPoint) -> Unit,
-    onLocationClick: () -> Unit
+    onFavoriteClick: (CollectionPoint) -> Unit
 ) {
     val point = uiState.selectedPoint
     val uriHandler = LocalUriHandler.current
@@ -940,14 +920,6 @@ fun PointDetailScreen(
                             val label = if (isFavorite) "Remover" else "Favoritar"
                             Text(label)
                         }
-                    }
-                }
-                item {
-                    EcoSecondaryButton(
-                        onClick = onLocationClick,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Atualizar localizacao")
                     }
                 }
             }
@@ -1335,4 +1307,7 @@ private fun String.toMaterialKey(): String {
         else -> withoutAccent.trim()
     }
 }
+
+
+
 

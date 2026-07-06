@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -71,13 +74,13 @@ fun HomeScreen(
                 EcoActionCard(
                     title = "Sou Cliente",
                     description = "Encontre pontos de coleta proximos a voce",
-                    symbol = "U",
+                    icon = Icons.Filled.Person,
                     onClick = onClienteLoginClick
                 )
                 EcoActionCard(
                     title = "Sou Empresa",
                     description = "Gerencie seus pontos de reciclagem",
-                    symbol = "E",
+                    icon = Icons.Filled.Business,
                     onClick = onEmpresaLoginClick
                 )
 

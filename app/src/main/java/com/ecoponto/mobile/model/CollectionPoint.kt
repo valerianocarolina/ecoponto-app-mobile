@@ -1,4 +1,4 @@
-﻿package com.ecoponto.mobile.model
+package com.ecoponto.mobile.model
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
@@ -12,6 +12,10 @@ data class CollectionPoint(
     val name: String? = null,
     val endereco: String? = null,
     val address: String? = null,
+    val cep: String? = null,
+    val logradouro: String? = null,
+    val numero: String? = null,
+    val bairro: String? = null,
     val lat: Double? = null,
     val lng: Double? = null,
     val tags: JsonElement? = null,
@@ -93,6 +97,10 @@ data class EmpresaProfileResponse(
 
 data class PointInput(
     val nome: String = "",
+    val cep: String = "",
+    val logradouro: String = "",
+    val numero: String = "",
+    val bairro: String = "",
     val endereco: String = "",
     val cidade: String = "",
     val uf: String = "",

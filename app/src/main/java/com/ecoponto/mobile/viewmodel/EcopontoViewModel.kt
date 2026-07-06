@@ -1,4 +1,4 @@
-package com.ecoponto.mobile.viewmodel
+﻿package com.ecoponto.mobile.viewmodel
 
 import android.app.Application
 import android.net.Uri
@@ -425,9 +425,22 @@ class EcopontoViewModel(application: Application) : AndroidViewModel(application
         }
 
         put("nome", nome)
-        put("endereco", endereco)
+        put("cep", cep)
+        put("logradouro", logradouro)
+        put("numero", numero.ifBlank { "S/N" })
+        put("bairro", bairro)
         put("cidade", cidade)
         put("uf", uf)
+        val resolvedAddress = endereco.ifBlank {
+            buildString {
+                if (logradouro.isNotBlank()) append(logradouro)
+                if (logradouro.isNotBlank()) append(", ").append(numero.ifBlank { "S/N" })
+                if (bairro.isNotBlank()) append(" - ").append(bairro)
+                if (cidade.isNotBlank()) append(", ").append(cidade)
+                if (uf.isNotBlank()) append(" - ").append(uf)
+            }
+        }
+        put("endereco", resolvedAddress)
         put("lat", lat)
         put("lng", lng)
 
@@ -525,6 +538,7 @@ class EcopontoViewModel(application: Application) : AndroidViewModel(application
         val TEXT_MEDIA_TYPE = "text/plain".toMediaType()
     }
 }
+
 
 
 
